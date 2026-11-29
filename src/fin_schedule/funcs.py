@@ -1,4 +1,4 @@
-"""Excel-compatible financial functions (PMT, IPMT, PPMT, FV, SLN, SYD, DDB, DB).
+"""Financial functions (PMT, IPMT, PPMT, FV, SLN, SYD, DDB, DB) computed with Excel's formula definitions (not yet run in Excel).
 
 Signs follow Excel: money you receive is positive, money you pay is negative.
 Inputs are checked the way Excel does, and a bad input raises ValueError.
