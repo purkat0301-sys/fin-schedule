@@ -1,0 +1,6 @@
+{
+  "shots": [
+    {"output": "docs/loan.svg", "command": ["fin-schedule", "loan", "--principal", "20000", "--rate", "6", "--years", "2", "--per-year", "4", "--start", "2027-01-31", "--extra", "500"], "expect_exit": 0, "cols": 100},
+    {"output": "docs/depreciation.svg", "command": ["fin-schedule", "depreciation", "--cost", "12000", "--salvage", "1000", "--life", "5", "--method", "db", "--month", "6"], "expect_exit": 0, "cols": 80}
+  ]
+}
