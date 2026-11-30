@@ -32,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     L.add_argument("--per-year", type=int, default=12, help="payments per year: 1, 2, 4, 12, 26 or 52 (default 12)")
     L.add_argument("--type", choices=KINDS, default="annuity", dest="kind")
     L.add_argument("--extra", type=float, default=0.0, help="extra principal paid every period")
+    L.add_argument("--balloon", type=float, default=0.0,
+                   help="amount left for the last payment (annuity or linear), e.g. a car loan's final payment")
     L.add_argument("--start", metavar="YYYY-MM-DD", help="loan start date; payments fall one period later each")
     L.add_argument("--exact", action="store_true", help="do not round to cents each period")
     common(L)
@@ -81,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "loan":
             start = dt.date.fromisoformat(args.start) if args.start else None
-            loan = Loan(args.principal, args.rate / 100, args.years, args.per_year, args.kind, args.extra, start, not args.exact)
+            loan = Loan(args.principal, args.rate / 100, args.years, args.per_year, args.kind, args.extra, start, not args.exact,
+                        args.balloon)
             rows = loan_schedule(loan)
             summary = loan_summary(loan, rows)
             header = ["n", "date", "opening", "payment", "interest", "principal", "extra", "closing"]

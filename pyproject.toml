@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fin-schedule"
-version = "0.1.0"
+version = "0.2.0"
 description = "Loan amortization and depreciation schedules as CSV, Markdown or an Excel workbook with live formulas, checked against LibreOffice's PMT, IPMT, PPMT, SLN, SYD, DDB and DB. Zero dependencies."
 readme = "README.md"
 license = { file = "LICENSE" }

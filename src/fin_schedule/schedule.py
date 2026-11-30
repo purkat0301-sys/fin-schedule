@@ -4,11 +4,15 @@ The loan recurrence (per period, r = annual rate / payments per year):
 
   interest   = opening * r
   payment    = annuity: MIN(opening + interest, level payment)   (the last payment settles the balance)
-               linear:  MIN(opening, principal / n) + interest
+               linear:  MIN(opening, (principal - balloon) / n) + interest
                interest-only: interest (the last payment adds the balance)
   principal  = payment - interest
   extra      = MIN(extra per period, opening - principal)
   closing    = opening - principal - extra
+
+A balloon B (annuity and linear only) is a part of the principal left for the last payment:
+the level payment is -PMT(r, n, principal, -B), and the last payment, which settles the
+balance, therefore includes B.
 
 With rounding on, the level payment, the interest and the equal principal are rounded to cents.
 The Excel writer uses the same recurrence as live formulas, so the workbook can be recalculated.
@@ -48,6 +52,7 @@ class Loan:
     extra: float = 0.0
     start: dt.date | None = None
     round_cents: bool = True
+    balloon: float = 0.0
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -60,6 +65,10 @@ class Loan:
             raise ValueError("payments per year must be 1, 2, 4, 12, 26 or 52")
         if self.extra < 0:
             raise ValueError("extra payment must not be negative")
+        if self.balloon < 0 or self.balloon >= self.principal:
+            raise ValueError("balloon must be 0 or more and less than the principal")
+        if self.balloon and self.kind == "interest-only":
+            raise ValueError("an interest-only loan already repays everything at the end; balloon is for annuity or linear")
         self.nper = int(round(self.years * self.per_year))
         if self.nper < 1:
             raise ValueError("the loan needs at least one payment")
@@ -75,7 +84,11 @@ class Loan:
 
     @property
     def level_payment(self) -> float:
-        return self.rnd(-funcs.pmt(self.rate, self.nper, self.principal))
+        return self.rnd(-funcs.pmt(self.rate, self.nper, self.principal, -self.balloon))
+
+    @property
+    def equal_principal(self) -> float:
+        return self.rnd((self.principal - self.balloon) / self.nper)
 
     def date(self, n: int) -> dt.date | None:
         if self.start is None:
@@ -101,7 +114,7 @@ def loan_schedule(loan: Loan) -> list[Row]:
     rows: list[Row] = []
     opening = loan.principal
     level = loan.level_payment
-    equal_principal = loan.rnd(loan.principal / loan.nper)
+    equal_principal = loan.equal_principal
     for n in range(1, loan.nper + 1):
         interest = loan.rnd(opening * loan.rate)
         last = n == loan.nper
@@ -126,6 +139,8 @@ def loan_summary(loan: Loan, rows: list[Row]) -> dict:
         "payments_scheduled": loan.nper,
         "payments_made": len(paid),
         "level_payment": round(loan.level_payment, 2) if loan.kind == "annuity" else None,
+        "balloon": round(loan.balloon, 2) if loan.balloon else None,
+        "final_payment": round(paid[-1].payment + paid[-1].extra, 2) if paid else None,
         "total_interest": round(interest, 2),
         "total_paid": round(sum(r.payment + r.extra for r in rows), 2),
         "last_payment_date": paid[-1].date.isoformat() if paid and paid[-1].date else None,
@@ -196,10 +211,11 @@ def loan_workbook(loan: Loan, cached: bool = True) -> list[dict]:
         ["Start date", Cell(serial(loan.start), "input_date") if loan.start else None],
         ["Type", Cell(loan.kind)],
         [None, None],
-        ["Level payment (annuity)", Cell(Formula(rd("-PMT(B3/B4,B5,B2)"), c(loan.level_payment if loan.kind == "annuity" else loan.rnd(-funcs.pmt(loan.rate, loan.nper, loan.principal)))), "money")],
-        ["Equal principal (linear)", Cell(Formula(rd("B2/B5"), c(loan.rnd(loan.principal / loan.nper))), "money")],
+        ["Level payment (annuity)", Cell(Formula(rd("-PMT(B3/B4,B5,B2,-B14)"), c(loan.level_payment)), "money")],
+        ["Equal principal (linear)", Cell(Formula(rd("(B2-B14)/B5"), c(loan.equal_principal)), "money")],
         ["Total interest", Cell(Formula(f"SUM(Loan!E2:E{loan.nper + 1})", c(sum(r.interest for r in rows))), "money_bold")],
         ["Total paid", Cell(Formula(f"SUM(Loan!D2:D{loan.nper + 1})+SUM(Loan!G2:G{loan.nper + 1})", c(sum(r.payment + r.extra for r in rows))), "money_bold")],
+        ["Balloon (part of the principal paid with the last payment)", Cell(loan.balloon, "input_money")],
     ]
     head = ["Payment", "Date", "Opening balance", "Payment", "Interest", "Principal", "Extra", "Closing balance"]
     sched: list[list] = [[Cell(h, "bold") for h in head]]

@@ -43,11 +43,11 @@ fin-schedule depreciation --cost 12000 --salvage 1000 --life 5 --method ddb
 
 | Command | Options |
 |---|---|
-| `loan` | `--type annuity` (level payment), `linear` (equal principal), `interest-only`; `--per-year 1, 2, 4, 12, 26, 52`; `--extra` principal every period; `--start` date; `--exact` to skip rounding each period to cents |
+| `loan` | `--type annuity` (level payment), `linear` (equal principal), `interest-only`; `--per-year 1, 2, 4, 12, 26, 52`; `--extra` principal every period; `--balloon` amount left for the last payment (annuity, linear); `--start` date; `--exact` to skip rounding each period to cents |
 | `depreciation` | `--method sl` (straight line), `syd` (sum of years' digits), `ddb` (declining balance, `--factor`), `db` (Excel's fixed-declining `DB`, `--month` for a part first year) |
 
 - Output: `--format md` (default), `csv`, `json`, `xlsx` (with `--out`). Exit codes: `0` ok, `2` bad input.
-- The workbook has an `Inputs` sheet and a schedule sheet. Yellow cells (principal, rate, extra payment, start date, cost, salvage) can be changed and everything recalculates. The row count, payments per year and type are fixed when the file is made.
+- The workbook has an `Inputs` sheet and a schedule sheet. Yellow cells (principal, rate, extra payment, start date, balloon, cost, salvage) can be changed and everything recalculates. The row count, payments per year and type are fixed when the file is made.
 - Formula cells carry their calculated value, so previews and readers that do not calculate still show numbers.
 - The functions `pmt`, `ipmt`, `ppmt`, `fv`, `sln`, `syd`, `ddb`, `db` are in `fin_schedule.funcs` with Excel's sign convention (money you pay is negative).
 
@@ -59,13 +59,14 @@ fin-schedule depreciation --cost 12000 --salvage 1000 --life 5 --method ddb
 
 - **20,000 random argument sets** for the eight functions on a fresh seed, run once after the last change: **0 disagreements** (11,624 equal numbers, 7,482 both errors, 894 listed known differences). Earlier batches found real bugs: argument limits that differ from LibreOffice, and a precision loss with a tiny rate (LibreOffice was the more accurate one), now fixed.
 - **800 random workbooks** (600 loans, 200 assets, 472,134 cells, fresh seed) written by this tool, calculated by LibreOffice, and compared cell by cell with the Python schedule: **0 cells different**.
-- 62 unit tests, on Python 3.10 to 3.13, including the worked examples from Microsoft's function pages.
+- **Balloon loans (0.2.0):** another 800 random workbooks on a new seed, 261 of them with a balloon, 411,211 cells: **0 cells different**.
+- 79 unit tests, on Python 3.10 to 3.13, including the worked examples from Microsoft's function pages.
 
 ## Limits
 
 - The workbook and the Python engine share one recurrence, so agreement proves the formulas compute what the code computes, not that the convention suits your lender (see EVAL.md). Compare the first rows with your loan documents.
 - Only LibreOffice was used as an oracle. Excel was not run. Where LibreOffice and Excel references disagree (`SYD` outside its period range), we follow the Excel references and say so in EVAL.md.
-- No day-count conventions (actual/360, 30/360), no variable rates, no fees, no balloon payments, no tax rules. Payments fall one period after `--start`, on the same day of the month clamped to month end (like `EDATE`); weekly and fortnightly loans use 7 and 14 days.
+- No day-count conventions (actual/360, 30/360), no variable rates, no fees, no tax rules. A balloon is paid together with the last scheduled payment. Payments fall one period after `--start`, on the same day of the month clamped to month end (like `EDATE`); weekly and fortnightly loans use 7 and 14 days.
 - `DB` needs a salvage above zero, and `ddb`/`db` take whole periods only.
 - This is a calculator, not financial advice.
 

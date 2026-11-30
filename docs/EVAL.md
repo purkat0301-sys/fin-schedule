@@ -40,3 +40,16 @@ per kind (workbooks / different): annuity/exact 94/0, annuity/rounded 190/0, dep
 ```
 
 Caveat: the workbook formulas and the Python engine implement the same recurrence, written by the same author. Agreement shows that the live formulas compute what the Python code computes in an independent engine, and that rounding to cents matches LibreOffice's `ROUND`; it does not show that the recurrence is the right convention for your lender. The textbook values in `tests/` (for example 250,000 at 6.5% over 30 years gives 1,580.17 a month) cover part of that.
+
+## 3. Balloon payments (0.2.0)
+
+Run on 2026-11-30 (北京时间 13:21) with the same oracle, LibreOffice Calc 25.2.3, on a fresh seed, once, after the balloon code was finished. 60% of the annuity and equal-principal loans got a random balloon between 1% and 95% of the principal; the level payment is then the workbook formula `-PMT(rate, n, principal, -balloon)` and the last payment settles the balance.
+
+```
+python eval/run_eval.py schedules --seed 21 --n 600 --balloon-share 0.6
+workbooks: 600 loans, 200 assets (seed 21); cells compared: 411211
+workbooks with any cell different: 0   cells different: 0
+per kind (workbooks / different): annuity+balloon/exact 66/0, annuity+balloon/rounded 118/0, annuity/exact 34/0, annuity/rounded 71/0, depreciation/db 53/0, depreciation/ddb 41/0, depreciation/sl 61/0, depreciation/syd 45/0, interest-only/exact 43/0, interest-only/rounded 118/0, linear+balloon/exact 22/0, linear+balloon/rounded 55/0, linear/exact 25/0, linear/rounded 48/0
+```
+
+The same caveat as section 2 applies: this shows that the live workbook formulas compute what the Python code computes in an independent engine. A unit test also checks the exact level payment against the closed-form annuity formula `r*(P*(1+r)^n - B) / ((1+r)^n - 1)`, written without spreadsheet functions.

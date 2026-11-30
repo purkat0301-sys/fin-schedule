@@ -150,20 +150,26 @@ def cmd_functions(a) -> int:
 
 # ---- schedules ---------------------------------------------------------------------------------------------
 
-def gen_loan(rnd: random.Random) -> Loan:
+def gen_loan(rnd: random.Random, balloon_share: float = 0.0) -> Loan:
     ppy = rnd.choice([12, 12, 12, 4, 2, 1, 26, 52])
     years = rnd.choice([1, 2, 5, 10, 30, 0.5, 2.5, 15])
     nper_cap = 600
     years = max(years, 1 / ppy * 2)
     while round(years * ppy) > nper_cap:
         years /= 2
+    principal = round(rnd.choice([1000, 2500, 18999.99, 250000, 1234567.89, rnd.uniform(500, 900000)]), 2)
+    kind = rnd.choice(["annuity", "annuity", "linear", "interest-only"])
+    balloon = 0.0
+    if kind != "interest-only" and rnd.random() < balloon_share:
+        balloon = round(principal * rnd.choice([0.1, 0.3, 0.5, rnd.uniform(0.01, 0.95)]), 2)
     return Loan(
-        principal=round(rnd.choice([1000, 2500, 18999.99, 250000, 1234567.89, rnd.uniform(500, 900000)]), 2),
+        principal=principal,
         annual_rate=rnd.choice([0, 0.01, 0.0399, 0.065, 0.1, rnd.uniform(0, 0.25)]),
-        years=years, per_year=ppy, kind=rnd.choice(["annuity", "annuity", "linear", "interest-only"]),
+        years=years, per_year=ppy, kind=kind,
         extra=rnd.choice([0, 0, 0, 50, 333.33, 1000]),
         start=rnd.choice([None, dt.date(2027, 1, 31), dt.date(2028, 2, 29), dt.date(2026, 12, 1), dt.date(2027, 8, 30)]),
         round_cents=rnd.choice([True, True, False]),
+        balloon=balloon,
     )
 
 
@@ -175,7 +181,7 @@ def cmd_schedules(a) -> int:
     rnd = random.Random(a.seed)
     work = Path(tempfile.mkdtemp(prefix="finsched-"))
     try:
-        loans = [gen_loan(rnd) for _ in range(a.n)]
+        loans = [gen_loan(rnd, a.balloon_share) for _ in range(a.n)]
         assets = []
         for _ in range(a.n // 3):
             m = rnd.choice(["sl", "syd", "ddb", "db"])
@@ -199,7 +205,7 @@ def cmd_schedules(a) -> int:
         for i, ln in enumerate(loans):
             mine = loan_schedule(ln)
             lo = read_sheet(work / f"loan{i}-Loan.csv")[1:]
-            kind = f"{ln.kind}{'/rounded' if ln.round_cents else '/exact'}"
+            kind = f"{ln.kind}{'+balloon' if ln.balloon else ''}{'/rounded' if ln.round_cents else '/exact'}"
             by_kind[kind] += 1
             ok = len(lo) == len(mine)
             if ok:
@@ -257,6 +263,8 @@ def main() -> int:
         s.add_argument("--n", type=int, default=n)
         s.add_argument("--keep", action="store_true")
         s.add_argument("--show", type=int, default=0, help="print this many example disagreements")
+        s.add_argument("--balloon-share", type=float, default=0.0,
+                       help="schedules: share of annuity/linear loans that get a random balloon (0.0 to 1.0)")
     a = p.parse_args()
     return {"functions": cmd_functions, "schedules": cmd_schedules}[a.cmd](a)
 
